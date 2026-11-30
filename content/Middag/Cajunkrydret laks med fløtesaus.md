@@ -17,7 +17,7 @@ created: 2021-03-06
 - 3 ss parmesan, eller romano. Finrevet.
 - hvit pepper
 - 2 laksefileter
-- 3 ts cajun-kryddermiks, etter smak
+- 3 ts [[Cajun kryddermiks]], etter smak
 - 1 ss olje, til steking
 - salt
 - persille, hakket
