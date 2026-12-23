@@ -9,6 +9,7 @@ Bruk søkefeltet for å finne en rett eller ingrediens, eller bla etter kategori
 
 - [[Middag/|Middag]]
 - [[Bakst/|Bakst]]
+- [[Dessert/|Dessert]]
 - [[Frokost/|Frokost]]
 - [[Tilbehør/|Tilbehør]]
 - [[Drikke/|Drikke]]

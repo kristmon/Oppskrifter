@@ -2,4 +2,4 @@
 title: Bakst
 ---
 
-Brød, kaker, kjeks og desserter.
+Brød, kaker, boller og kjeks.
