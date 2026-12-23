@@ -2,6 +2,8 @@
 title: Vaniljeis med sjokoladebiter
 ---
 
+![[Bilder/Vaniljeis med sjokoladebiter.jpg|300]]
+
 **Porsjoner**: 6
 
 **Tid**: 5 minutter forberedelse, pluss 24 timer i fryseren
@@ -38,3 +40,5 @@ title: Vaniljeis med sjokoladebiter
 - **Melkefri**: Bruk vegansk kremost, usøtet kokoskrem i stedet for fløte og usøtet havremelk i stedet for melk. Pisk kokoskremen glatt før du tilsetter resten. Sjekk også at sjokoladen er melkefri.
 
 **Kilde**: Oversatt og tilpasset fra Ninja CREAMi Deluxe-oppskriftsheftet, s. 15 ([ninjakitchen.eu](https://ninjakitchen.eu))
+
+**Bilde**: [Chocolate Chip Ice Cream](https://www.flickr.com/photos/54397539@N06/5033870639) av gordonramsaysubmissions, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/)
