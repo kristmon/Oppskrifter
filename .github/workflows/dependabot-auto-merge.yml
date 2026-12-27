@@ -1,0 +1,43 @@
+name: Auto-merge trygge Dependabot-oppdateringer
+
+on:
+  pull_request_target:
+    branches: [v5]
+    types:
+      - opened
+      - reopened
+      - synchronize
+
+permissions: {}
+
+jobs:
+  enable-auto-merge:
+    name: Aktiver auto-merge for patch
+    if: >-
+      github.actor == 'dependabot[bot]' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.commits == 1
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # Jobben sjekker aldri ut eller kjører kode fra PR-en. Det er viktig fordi
+      # pull_request_target har skrivetilgang til baserepoet.
+      - name: Les Dependabot-metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@08eff52bf64351f401fb50d4972fa95b9f2c2d1b # v2.4.0
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Aktiver auto-merge for patch-oppdatering
+        if: >-
+          steps.metadata.outputs.update-type == 'version-update:semver-patch' &&
+          steps.metadata.outputs.package-ecosystem == 'npm_and_yarn' &&
+          !contains(steps.metadata.outputs.dependency-names, ',')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
