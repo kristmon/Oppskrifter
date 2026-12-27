@@ -6,7 +6,9 @@ configuration:
   pageTitleSuffix: ""
   enableSPA: true
   enablePopovers: true
-  analytics: null
+  analytics:
+    provider: goatcounter
+    websiteId: outfluencer
   locale: nb-NO
   baseUrl: outfluencer.no
   ignorePatterns:
