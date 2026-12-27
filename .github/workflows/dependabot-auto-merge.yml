@@ -1,0 +1,34 @@
+name: Auto-merge trygge Dependabot-oppdateringer
+
+on:
+  pull_request_target:
+    types:
+      - opened
+      - reopened
+      - synchronize
+
+permissions: {}
+
+jobs:
+  enable-auto-merge:
+    name: Aktiver auto-merge for patch
+    if: github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # Jobben sjekker aldri ut eller kjører kode fra PR-en. Det er viktig fordi
+      # pull_request_target har skrivetilgang til baserepoet.
+      - name: Les Dependabot-metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@08eff52bf64351f401fb50d4972fa95b9f2c2d1b # v2.4.0
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Aktiver auto-merge for patch-oppdatering
+        if: steps.metadata.outputs.update-type == 'version-update:semver-patch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr merge --auto --squash "$PR_URL"
