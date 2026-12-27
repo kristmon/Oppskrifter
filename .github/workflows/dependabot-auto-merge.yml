@@ -1,43 +1,87 @@
 name: Auto-merge trygge Dependabot-oppdateringer
 
 on:
-  pull_request_target:
-    branches: [v5]
-    types:
-      - opened
-      - reopened
-      - synchronize
+  workflow_run:
+    workflows: ["Kontroller pull request"]
+    types: [completed]
+  # Manuell test leser bare metadata og kan aldri merge.
+  workflow_dispatch:
+    inputs:
+      number:
+        description: PR-nummer for tørrkjøring
+        required: true
+        type: number
 
 permissions: {}
 
 jobs:
-  enable-auto-merge:
-    name: Aktiver auto-merge for patch
+  check:
     if: >-
-      github.actor == 'dependabot[bot]' &&
-      github.event.pull_request.user.login == 'dependabot[bot]' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.commits == 1
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'pull_request' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       startsWith(github.event.workflow_run.head_branch, 'dependabot/npm_and_yarn/'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+    outputs:
+      number: ${{ steps.patch.outputs.number }}
+      sha: ${{ steps.patch.outputs.sha }}
+    steps:
+      # Ingen utsjekking, artefakter eller kjøring av kode fra PR-en.
+      - id: patch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs')
+          const {execFileSync} = require('node:child_process')
+          const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH))
+          const repo = process.env.GITHUB_REPOSITORY
+          const api = path => JSON.parse(execFileSync('gh', ['api', 'repos/' + repo + '/' + path]))
+          const run = event.workflow_run
+          const dry = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch'
+          function candidate() {
+            if (!dry && run.workflow_id !== api('actions/workflows/pull-request.yml').id) return
+            const number = dry ? Number(event.inputs.number) : run.pull_requests[0]?.number
+            if (!Number.isSafeInteger(number) || number < 1) return
+            const path = 'pulls/' + number
+            const pr = api(path)
+            if (pr.user.login !== 'dependabot[bot]' || pr.head.repo?.full_name !== repo ||
+                !pr.head.ref.startsWith('dependabot/npm_and_yarn/') || pr.base.ref !== 'v5' ||
+                pr.commits !== 1 || pr.changed_files > 2) return
+            if (!dry && (pr.state !== 'open' || pr.draft || pr.head.sha !== run.head_sha)) return
+            const [commit] = api(path + '/commits')
+            if (commit.sha !== pr.head.sha || commit.author?.login !== 'dependabot[bot]' ||
+                !commit.commit.verification.verified) return
+            const files = api(path + '/files')
+            if (files.length !== pr.changed_files || !files.every(f =>
+              f.status === 'modified' && ['package.json','package-lock.json'].includes(f.filename))) return
+            const message = commit.commit.message
+            if (message.split('\n- dependency-name: ').length !== 2) return
+            const bump = message.match(/^Bumps .+ from (\d+\.\d+)\.(\d+) to \1\.(\d+)\.$/m)
+            if (!bump || Number(bump[3]) <= Number(bump[2])) return
+            return pr
+          }
+          const pr = candidate()
+          console.log(dry ? 'Dry run' : 'CI', pr ? 'Eligible patch #' + pr.number : 'Manual review')
+          if (pr && !dry) fs.appendFileSync(process.env.GITHUB_OUTPUT, 'number=' + pr.number + '\nsha=' + pr.head.sha + '\n')
+          NODE
+
+  merge:
+    needs: check
+    if: github.event_name == 'workflow_run' && needs.check.outputs.sha != ''
     runs-on: ubuntu-latest
     permissions:
       contents: write
       pull-requests: write
     steps:
-      # Jobben sjekker aldri ut eller kjører kode fra PR-en. Det er viktig fordi
-      # pull_request_target har skrivetilgang til baserepoet.
-      - name: Les Dependabot-metadata
-        id: metadata
-        uses: dependabot/fetch-metadata@08eff52bf64351f401fb50d4972fa95b9f2c2d1b # v2.4.0
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Aktiver auto-merge for patch-oppdatering
-        if: >-
-          steps.metadata.outputs.update-type == 'version-update:semver-patch' &&
-          steps.metadata.outputs.package-ecosystem == 'npm_and_yarn' &&
-          !contains(steps.metadata.outputs.dependency-names, ',')
+      - name: Merge bare den testede committen
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ needs.check.outputs.number }}
+          SHA: ${{ needs.check.outputs.sha }}
+        run: gh pr merge "$PR" -R "$GITHUB_REPOSITORY" --squash --match-head-commit "$SHA"
