@@ -15,9 +15,11 @@ concurrency:
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/v5'
     runs-on: ubuntu-latest
     # Byggesteget kjører tredjepartskode (npm-pakker), så det får bare lesetilgang.
     permissions:
+      actions: read
       contents: read
       pages: read
     steps:
@@ -26,6 +28,19 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      # Sammenlign med siste vellykkede publisering, slik at en oppskrift
+      # etter et mislykket kodebygg ikke hopper over kontrollene.
+      - name: Sjekk om bare innhold er endret
+        id: changes
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?branch=v5&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty') || exit 0
+          if [[ -n "$previous" ]] && git diff --quiet --no-renames "$previous" HEAD -- . ':(exclude)content/**'; then
+            echo "content_only=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Sett opp Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -40,8 +55,19 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-node-
 
+      - name: Sjekk låsefilen for kjente sårbarheter
+        if: steps.changes.outputs.content_only != 'true'
+        run: npm audit --package-lock-only --audit-level=low
+
       - name: Installer avhengigheter
         run: npm ci
+
+      - name: Kontroller kode og kjør tester
+        if: steps.changes.outputs.content_only != 'true'
+        run: |
+          npx tsc --noEmit
+          npx prettier .github quartz package.json --check
+          npm test
 
       - name: Installer Quartz-utvidelser
         run: npx quartz plugin install
